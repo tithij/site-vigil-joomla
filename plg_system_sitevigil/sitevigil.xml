@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="plugin" group="system" method="upgrade">
+    <name>plg_system_sitevigil</name>
+    <author>Site Vigil</author>
+    <creationDate>June 2026</creationDate>
+    <copyright>Copyright (C) 2026 Site Vigil. All rights reserved.</copyright>
+    <license>GNU General Public License version 2 or later</license>
+    <authorEmail>hello@site-vigil.com</authorEmail>
+    <authorUrl>https://site-vigil.com</authorUrl>
+    <version>0.1.0</version>
+    <description>PLG_SYSTEM_SITEVIGIL_XML_DESCRIPTION</description>
+
+    <!-- Joomla 4 / 5 compatibility -->
+    <compatibility>
+        <joomla minimum="4.0" maximum="5.99" />
+    </compatibility>
+
+    <files>
+        <filename plugin="sitevigil">sitevigil.php</filename>
+    </files>
+
+    <languages>
+        <language tag="en-GB">language/en-GB/plg_system_sitevigil.ini</language>
+        <language tag="en-GB">language/en-GB/plg_system_sitevigil.sys.ini</language>
+    </languages>
+
+    <config>
+        <fields name="params">
+            <fieldset name="basic">
+                <field
+                    name="tracking_id"
+                    type="text"
+                    label="PLG_SYSTEM_SITEVIGIL_FIELD_TRACKING_ID_LABEL"
+                    description="PLG_SYSTEM_SITEVIGIL_FIELD_TRACKING_ID_DESC"
+                    hint="PLG_SYSTEM_SITEVIGIL_FIELD_TRACKING_ID_HINT"
+                    size="40"
+                    maxlength="120"
+                    filter="string"
+                    default=""
+                />
+            </fieldset>
+        </fields>
+    </config>
+</extension>
