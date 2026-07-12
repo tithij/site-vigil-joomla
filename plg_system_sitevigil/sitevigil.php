@@ -49,7 +49,7 @@ class PlgSystemSitevigil extends CMSPlugin
 
         // These values intentionally match the site-vigil-visitors npm package (core.ts)
         // and the WordPress plugin so all integrations behave identically.
-        $endpoint   = 'https://visit-tracker.tithij.workers.dev';
+        $endpoint   = 'https://t.site-vigil.com';
         $sessionKey = 'tithij_session';
 
         $encodedId       = json_encode($trackingId,  JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
