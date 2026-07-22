@@ -18,7 +18,7 @@ use Joomla\CMS\Uri\Uri;
 
 // Read by fields/connector.php when building the "Connect automatically" URL.
 if (!defined('SITE_VIGIL_JOOMLA_VERSION')) {
-    define('SITE_VIGIL_JOOMLA_VERSION', '0.2.0');
+    define('SITE_VIGIL_JOOMLA_VERSION', '0.3.0');
 }
 
 /**

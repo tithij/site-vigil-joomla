@@ -4,7 +4,15 @@
 
 $source = Join-Path $PSScriptRoot "plg_system_sitevigil"
 $distDir = Join-Path $PSScriptRoot "dist"
-$dest = Join-Path $distDir "plg_system_sitevigil.zip"
+
+$xml = [xml](Get-Content (Join-Path $source "sitevigil.xml"))
+$version = $xml.extension.version
+if (-not $version) {
+    Write-Error "Could not read <version> from sitevigil.xml"
+    exit 1
+}
+
+$dest = Join-Path $distDir "site-vigil-joomla-$version.zip"
 
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 

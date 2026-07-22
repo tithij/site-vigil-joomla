@@ -185,10 +185,10 @@ class JFormFieldConnector extends FormField
                 headers: { "Content-Type": "application/x-www-form-urlencoded" },
                 body: "code=" + encodeURIComponent(code),
             }).then(function (r) { return r.json(); }).then(function (res) {
-                if (res && res[0] && res[0].error) {
+                if (res && res.error) {
                     var el = document.getElementById("sv_connect_error");
                     el.style.display = "block";
-                    el.textContent = res[0].error;
+                    el.textContent = res.error;
                     return;
                 }
                 window.location.reload();
