@@ -11,7 +11,15 @@
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Document\HtmlDocument;
+use Joomla\CMS\Factory;
+use Joomla\CMS\Http\HttpFactory;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Uri\Uri;
+
+// Read by fields/connector.php when building the "Connect automatically" URL.
+if (!defined('SITE_VIGIL_JOOMLA_VERSION')) {
+    define('SITE_VIGIL_JOOMLA_VERSION', '0.2.0');
+}
 
 /**
  * Site Vigil system plugin.
@@ -95,5 +103,139 @@ JS;
         $app->getDocument()->addCustomTag(
             '<script type="module">' . "\n" . $script . "\n</script>"
         );
+    }
+
+    const API_BASE = 'https://phypjtigarnygtfvsseh.supabase.co/functions/v1';
+
+    /**
+     * com_ajax entry point (index.php?option=com_ajax&plugin=sitevigil&group=system)
+     * for the CMS Plugin Connector v2 — the connect handshake (redirect
+     * callback + manual pairing code) and disconnect/regenerate/refresh,
+     * called from fields/connector.php's inline JS (or, for the redirect
+     * flow, from the dashboard's /connect page directly navigating here).
+     */
+    public function onAjaxSitevigil()
+    {
+        $app = $this->getApplication();
+        $input = $app->getInput();
+
+        if (!$app->getIdentity() || !$app->getIdentity()->authorise('core.manage', 'com_plugins')) {
+            throw new \Exception('Forbidden', 403);
+        }
+
+        $action = $input->getCmd('sv_action', '');
+
+        if ('callback' === $action) {
+            $code = $input->getString('code', '');
+            $result = $this->exchangeCode($code);
+            $app->enqueueMessage(
+                isset($result['error']) ? $result['error'] : 'Site Vigil connected.',
+                isset($result['error']) ? 'error' : 'message'
+            );
+            $app->redirect($this->pluginEditUrl());
+            return;
+        }
+
+        if ('manual' === $action) {
+            $code = $input->getString('code', '');
+            echo json_encode($this->exchangeCode($code));
+            $app->close();
+        }
+
+        if ('disconnect' === $action || 'regenerate' === $action) {
+            // Both actions forget the local token — "Regenerate" leaves the
+            // field showing "not connected" so the admin immediately gets the
+            // Connect-automatically/pairing-code UI again. There's no channel
+            // to push a fresh token here without a new handshake, so this
+            // plugin can't do a true in-place rotate any more than the
+            // dashboard's own rotate_plugin_token action can (see admin-actions).
+            $this->persistParams(['plugin_token' => '', 'website_id' => '', 'summary_cache' => '', 'summary_cached_at' => 0]);
+            echo json_encode(['ok' => true]);
+            $app->close();
+        }
+
+        if ('refresh' === $action) {
+            $this->persistParams(['summary_cache' => '', 'summary_cached_at' => 0]);
+            echo json_encode(['ok' => true]);
+            $app->close();
+        }
+    }
+
+    private function pluginEditUrl()
+    {
+        $db = Factory::getDbo();
+        $query = $db->getQuery(true)
+            ->select('extension_id')
+            ->from('#__extensions')
+            ->where($db->quoteName('element') . ' = ' . $db->quote('sitevigil'))
+            ->where($db->quoteName('folder') . ' = ' . $db->quote('system'))
+            ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'));
+        $db->setQuery($query);
+        $extensionId = (int) $db->loadResult();
+
+        return Uri::root() . 'administrator/index.php?option=com_plugins&task=plugin.edit&extension_id=' . $extensionId;
+    }
+
+    private function exchangeCode($code)
+    {
+        $code = trim((string) $code);
+        if ('' === $code) {
+            return ['error' => 'No pairing code was provided.'];
+        }
+
+        try {
+            $http = HttpFactory::getHttp();
+            $response = $http->post(
+                self::API_BASE . '/exchange-connect-code',
+                json_encode(['code' => $code]),
+                ['Content-Type' => 'application/json'],
+                15
+            );
+        } catch (\Exception $e) {
+            return ['error' => 'Could not reach Site Vigil: ' . $e->getMessage()];
+        }
+
+        $body = json_decode((string) $response->body, true);
+
+        if (200 !== $response->code || empty($body['plugin_token'])) {
+            return ['error' => $body['error'] ?? 'Connection code expired or invalid — generate a new one and try again.'];
+        }
+
+        $this->persistParams([
+            'plugin_token'      => $body['plugin_token'],
+            'website_id'        => $body['website_id'],
+            'summary_cache'     => '',
+            'summary_cached_at' => 0,
+        ]);
+
+        return ['ok' => true];
+    }
+
+    /** Same #__extensions params merge used by fields/connector.php — kept here too since exchangeCode() needs it independent of field rendering. */
+    private function persistParams(array $changes)
+    {
+        $db = Factory::getDbo();
+        $query = $db->getQuery(true)
+            ->select(['extension_id', 'params'])
+            ->from('#__extensions')
+            ->where($db->quoteName('element') . ' = ' . $db->quote('sitevigil'))
+            ->where($db->quoteName('folder') . ' = ' . $db->quote('system'))
+            ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'));
+        $db->setQuery($query);
+        $row = $db->loadObject();
+        if (!$row) {
+            return;
+        }
+
+        $params = json_decode($row->params ?: '{}', true) ?: [];
+        foreach ($changes as $key => $value) {
+            $params[$key] = $value;
+        }
+
+        $update = $db->getQuery(true)
+            ->update('#__extensions')
+            ->set($db->quoteName('params') . ' = ' . $db->quote(json_encode($params)))
+            ->where($db->quoteName('extension_id') . ' = ' . (int) $row->extension_id);
+        $db->setQuery($update)->execute();
     }
 }

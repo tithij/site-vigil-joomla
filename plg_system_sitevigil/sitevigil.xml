@@ -7,7 +7,7 @@
     <license>GNU General Public License version 2 or later</license>
     <authorEmail>hello@site-vigil.com</authorEmail>
     <authorUrl>https://site-vigil.com</authorUrl>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <description>PLG_SYSTEM_SITEVIGIL_XML_DESCRIPTION</description>
 
     <!-- Joomla 4 / 5 compatibility -->
@@ -26,7 +26,7 @@
 
     <config>
         <fields name="params">
-            <fieldset name="basic">
+            <fieldset name="basic" addfieldpath="/plugins/system/sitevigil/fields">
                 <field
                     name="tracking_id"
                     type="text"
@@ -38,6 +38,19 @@
                     filter="string"
                     default=""
                 />
+                <field
+                    name="connector"
+                    type="Connector"
+                    label="PLG_SYSTEM_SITEVIGIL_FIELD_CONNECTOR_LABEL"
+                    description="PLG_SYSTEM_SITEVIGIL_FIELD_CONNECTOR_DESC"
+                />
+                <!-- Persisted directly by fields/connector.php and onAjaxSitevigil()
+                     rather than edited here; declared so a normal params Save
+                     (e.g. changing tracking_id) doesn't drop them. -->
+                <field name="plugin_token" type="hidden" default="" />
+                <field name="website_id" type="hidden" default="" />
+                <field name="summary_cache" type="hidden" default="" />
+                <field name="summary_cached_at" type="hidden" default="0" />
             </fieldset>
         </fields>
     </config>
