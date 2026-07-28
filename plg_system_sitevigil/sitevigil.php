@@ -18,7 +18,7 @@ use Joomla\CMS\Uri\Uri;
 
 // Read by fields/connector.php when building the "Connect automatically" URL.
 if (!defined('SITE_VIGIL_JOOMLA_VERSION')) {
-    define('SITE_VIGIL_JOOMLA_VERSION', '0.3.0');
+    define('SITE_VIGIL_JOOMLA_VERSION', '0.3.1');
 }
 
 /**
@@ -37,7 +37,10 @@ class PlgSystemSitevigil extends CMSPlugin
      */
     public function onBeforeCompileHead(): void
     {
-        $app = $this->getApplication();
+        // Not $this->getApplication(): this plugin ships as a flat legacy-style
+        // file (no services/provider.php), so Joomla's DI container never calls
+        // setApplication() on it and that would be null on every page load.
+        $app = Factory::getApplication();
 
         // Only inject on the public-facing site, not the administrator.
         if ($app->isClient('administrator')) {
@@ -116,16 +119,27 @@ JS;
      */
     public function onAjaxSitevigil()
     {
-        $app = $this->getApplication();
+        $app = Factory::getApplication();
         $input = $app->getInput();
-
-        if (!$app->getIdentity() || !$app->getIdentity()->authorise('core.manage', 'com_plugins')) {
-            throw new \Exception('Forbidden', 403);
-        }
-
         $action = $input->getCmd('sv_action', '');
 
+        // core.manage governs the separate "Configure" capability in Joomla's
+        // ACL — an admin who can reach and save this very screen (core.edit)
+        // may not hold that, so check both rather than only the stricter one.
+        $identity   = $app->getIdentity();
+        $authorised = $identity && !$identity->guest && (
+            $identity->authorise('core.manage', 'com_plugins')
+            || $identity->authorise('core.edit', 'com_plugins')
+        );
+
         if ('callback' === $action) {
+            // Full-page redirect flow (the browser navigates here directly from
+            // the dashboard) — let Joomla's own exception handling produce the
+            // "Forbidden" page here, since there's no fetch()/JSON consumer on
+            // this leg to silently swallow it.
+            if (!$authorised) {
+                throw new \Exception('Forbidden', 403);
+            }
             $code = $input->getString('code', '');
             $result = $this->exchangeCode($code);
             $app->enqueueMessage(
@@ -136,10 +150,18 @@ JS;
             return;
         }
 
+        // Every other action is driven by fields/connector.php's fetch() calls,
+        // which only ever check res.error. Throwing here would instead hit
+        // com_ajax's own {success:false, message:...} envelope — a shape our
+        // client never checks — so a plain 403 would look like a no-op success
+        // (a reload with nothing actually changed) rather than a visible error.
+        if (!$authorised) {
+            $this->sendJson(['error' => 'Forbidden — your account does not have permission to manage plugins.']);
+        }
+
         if ('manual' === $action) {
             $code = $input->getString('code', '');
-            echo json_encode($this->exchangeCode($code));
-            $app->close();
+            $this->sendJson($this->exchangeCode($code));
         }
 
         if ('disconnect' === $action || 'regenerate' === $action) {
@@ -150,15 +172,29 @@ JS;
             // plugin can't do a true in-place rotate any more than the
             // dashboard's own rotate_plugin_token action can (see admin-actions).
             $this->persistParams(['plugin_token' => '', 'website_id' => '', 'summary_cache' => '', 'summary_cached_at' => 0]);
-            echo json_encode(['ok' => true]);
-            $app->close();
+            $this->sendJson(['ok' => true]);
         }
 
         if ('refresh' === $action) {
             $this->persistParams(['summary_cache' => '', 'summary_cached_at' => 0]);
-            echo json_encode(['ok' => true]);
-            $app->close();
+            $this->sendJson(['ok' => true]);
         }
+    }
+
+    /**
+     * Discards any buffered output before echoing — a Joomla core deprecation
+     * notice or stray warning ahead of our own output (common on PHP 8.1+)
+     * otherwise corrupts the JSON body and fields/connector.php's fetch()
+     * calls fail silently on the parse error.
+     */
+    private function sendJson(array $data)
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/json');
+        echo json_encode($data);
+        Factory::getApplication()->close();
     }
 
     private function pluginEditUrl()

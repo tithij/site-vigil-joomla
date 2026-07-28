@@ -7,7 +7,7 @@
     <license>GNU General Public License version 2 or later</license>
     <authorEmail>hello@site-vigil.com</authorEmail>
     <authorUrl>https://site-vigil.com</authorUrl>
-    <version>0.3.0</version>
+    <version>0.3.1</version>
     <description>PLG_SYSTEM_SITEVIGIL_XML_DESCRIPTION</description>
 
     <!-- Joomla 4 / 5 compatibility -->
@@ -24,6 +24,7 @@
     <files>
         <filename plugin="sitevigil">sitevigil.php</filename>
         <filename>script.php</filename>
+        <folder>fields</folder>
     </files>
 
     <scriptfile>script.php</scriptfile>

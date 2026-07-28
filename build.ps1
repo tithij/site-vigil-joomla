@@ -20,6 +20,23 @@ if (Test-Path $dest) {
     Remove-Item $dest -Force
 }
 
-Compress-Archive -Path "$source\*" -DestinationPath $dest
+# Not Compress-Archive: on Windows it writes backslashes as the path
+# separator inside zip entries (e.g. "fields\connector.php"). The zip format
+# requires forward slashes, so a Linux-hosted Joomla site's PHP ZipArchive
+# extracts that as a literal filename containing a backslash instead of
+# fields/connector.php, and the plugin's form field type fails to load.
+# Adding file entries manually with normalized "/" paths sidesteps this.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$zip = [System.IO.Compression.ZipFile]::Open($dest, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    Get-ChildItem -Path $source -Recurse -File | ForEach-Object {
+        $relativePath = $_.FullName.Substring($source.Length + 1) -replace '\\', '/'
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $relativePath) | Out-Null
+    }
+} finally {
+    $zip.Dispose()
+}
 
 Write-Host "Package created: $dest"
