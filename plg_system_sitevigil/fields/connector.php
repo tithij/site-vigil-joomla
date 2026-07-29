@@ -132,7 +132,7 @@ class JFormFieldConnector extends FormField
 
                 <div class="svc-fallback-note">
                     <?php echo $this->icon('warn'); ?>
-                    <div>Get these from Site Vigil (Sites → this site → "Connect manually") — you're already logged in there.</div>
+                    <div>Get these from Site Vigil (Administration → Sites → this site → CMS Plugin → "Connect manually") — you're already logged in there.</div>
                 </div>
 
                 <div class="svc-field-row">
