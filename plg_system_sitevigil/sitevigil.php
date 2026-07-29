@@ -18,7 +18,7 @@ use Joomla\CMS\Uri\Uri;
 
 // Read by fields/connector.php when building the "Connect automatically" URL.
 if (!defined('SITE_VIGIL_JOOMLA_VERSION')) {
-    define('SITE_VIGIL_JOOMLA_VERSION', '0.3.1');
+    define('SITE_VIGIL_JOOMLA_VERSION', '0.4.1');
 }
 
 /**
@@ -113,8 +113,8 @@ JS;
     /**
      * com_ajax entry point (index.php?option=com_ajax&plugin=sitevigil&group=system)
      * for the CMS Plugin Connector v2 — the connect handshake (redirect
-     * callback + manual pairing code) and disconnect/regenerate/refresh,
-     * called from fields/connector.php's inline JS (or, for the redirect
+     * callback + manual pairing code) and disconnect/refresh, called from
+     * fields/connector.php's inline JS (or, for the redirect
      * flow, from the dashboard's /connect page directly navigating here).
      */
     public function onAjaxSitevigil()
@@ -164,13 +164,11 @@ JS;
             $this->sendJson($this->exchangeCode($code));
         }
 
-        if ('disconnect' === $action || 'regenerate' === $action) {
-            // Both actions forget the local token — "Regenerate" leaves the
-            // field showing "not connected" so the admin immediately gets the
-            // Connect-automatically/pairing-code UI again. There's no channel
-            // to push a fresh token here without a new handshake, so this
-            // plugin can't do a true in-place rotate any more than the
-            // dashboard's own rotate_plugin_token action can (see admin-actions).
+        if ('disconnect' === $action) {
+            // Forgets the local token, same as the WordPress plugin's
+            // handle_disconnect() — the field then falls back to the connect
+            // hero, which already offers "Connect automatically" / a pairing
+            // code, so there's no separate in-place "regenerate" concept here.
             $this->persistParams(['plugin_token' => '', 'website_id' => '', 'summary_cache' => '', 'summary_cached_at' => 0]);
             $this->sendJson(['ok' => true]);
         }
@@ -237,12 +235,20 @@ JS;
             return ['error' => $body['error'] ?? 'Connection code expired or invalid — generate a new one and try again.'];
         }
 
-        $this->persistParams([
+        $changes = [
             'plugin_token'      => $body['plugin_token'],
             'website_id'        => $body['website_id'],
             'summary_cache'     => '',
             'summary_cached_at' => 0,
-        ]);
+        ];
+        // Bundled response (matches the WordPress plugin's exchange_and_store()) —
+        // the only place tracking_id gets set from the connect handshake; there's
+        // no separate UI field for it, so nothing here can conflict with a
+        // manually typed value in the Tracking ID field above the connector.
+        if (!empty($body['tracking_id'])) {
+            $changes['tracking_id'] = (string) $body['tracking_id'];
+        }
+        $this->persistParams($changes);
 
         return ['ok' => true];
     }

@@ -7,7 +7,7 @@
     <license>GNU General Public License version 2 or later</license>
     <authorEmail>hello@site-vigil.com</authorEmail>
     <authorUrl>https://site-vigil.com</authorUrl>
-    <version>0.3.1</version>
+    <version>0.4.1</version>
     <description>PLG_SYSTEM_SITEVIGIL_XML_DESCRIPTION</description>
 
     <!-- Joomla 4 / 5 compatibility -->
@@ -37,17 +37,15 @@
     <config>
         <fields name="params">
             <fieldset name="basic" addfieldpath="/plugins/system/sitevigil/fields">
-                <field
-                    name="tracking_id"
-                    type="text"
-                    label="PLG_SYSTEM_SITEVIGIL_FIELD_TRACKING_ID_LABEL"
-                    description="PLG_SYSTEM_SITEVIGIL_FIELD_TRACKING_ID_DESC"
-                    hint="PLG_SYSTEM_SITEVIGIL_FIELD_TRACKING_ID_HINT"
-                    size="40"
-                    maxlength="120"
-                    filter="string"
-                    default=""
-                />
+                <!-- Not user-editable: always set from the connect handshake's
+                     bundled response (exchangeCode() in sitevigil.php), same as
+                     the WordPress plugin's tracking_id option. A separate
+                     editable field here would reintroduce exactly the "type a
+                     value, watch it get silently overwritten by the next
+                     connect action" confusion the WordPress redesign removed —
+                     the Connector field already shows the current value
+                     read-only in its brandbar once connected. -->
+                <field name="tracking_id" type="hidden" default="" />
                 <field
                     name="connector"
                     type="Connector"
