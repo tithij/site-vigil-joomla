@@ -140,6 +140,22 @@ JS;
             if (!$authorised) {
                 throw new \Exception('Forbidden', 403);
             }
+
+            // CSRF/account-linking guard — see renderConnectHero()'s comment
+            // in fields/connector.php for why this leg needs it. Read-once:
+            // clear the session value regardless of outcome so a state can't
+            // be replayed.
+            $session = $app->getSession();
+            $expectedState = $session->get('sitevigil.connect_state');
+            $session->set('sitevigil.connect_state', null);
+            $state = $input->getString('state', '');
+
+            if ('' === $state || empty($expectedState) || !hash_equals((string) $expectedState, $state)) {
+                $app->enqueueMessage('Connect request expired or could not be verified — click "Connect automatically" again.', 'error');
+                $app->redirect($this->pluginEditUrl());
+                return;
+            }
+
             $code = $input->getString('code', '');
             $result = $this->exchangeCode($code);
             $app->enqueueMessage(
@@ -159,8 +175,21 @@ JS;
             $this->sendJson(['error' => 'Forbidden — your account does not have permission to manage plugins.']);
         }
 
+        // sv_action is read via getCmd() above, which (like the rest of Joomla's
+        // Input class when no sub-property is named) resolves against $_REQUEST —
+        // so without this check these three state-changing actions would also
+        // fire on a plain GET, making them triggerable via a bare link or <img>
+        // tag from any authenticated admin's browser (CSRF). The "callback" leg
+        // above is intentionally exempt: it's the target of a real browser
+        // redirect from the dashboard and has to remain GET-reachable. The
+        // fetch() calls in fields/connector.php already always use POST, so this
+        // adds no restriction on the plugin's own normal operation.
+        if (in_array($action, ['manual', 'disconnect', 'refresh'], true) && 'POST' !== strtoupper($input->getMethod())) {
+            $this->sendJson(['error' => 'Invalid request method.']);
+        }
+
         if ('manual' === $action) {
-            $code = $input->getString('code', '');
+            $code = $input->post->getString('code', '');
             $this->sendJson($this->exchangeCode($code));
         }
 

@@ -108,11 +108,24 @@ class JFormFieldConnector extends FormField
 
     private function renderConnectHero($ajaxUrl)
     {
+        // CSRF/account-linking guard, mirrors the WordPress plugin's
+        // connect_url()/handle_redirect_callback() pair: the "callback"
+        // action below is a real off-site browser redirect (can't use a
+        // Joomla form token), so without this a crafted
+        // ...&sv_action=callback&code=<attacker-owned-code> link could
+        // silently re-pair this site to the attacker's Site Vigil account.
+        // Stored in this admin's own session (not #__extensions params) since
+        // it's a one-shot value scoped to a single in-flight connect attempt,
+        // not plugin configuration.
+        $state = bin2hex(random_bytes(16));
+        Factory::getApplication()->getSession()->set('sitevigil.connect_state', $state);
+
         $connectUrl = self::APP_URL . '/connect?' . http_build_query([
             'return_url'     => $ajaxUrl . '&sv_action=callback&format=raw',
             'site_url'       => rtrim(Uri::root(), '/') . '/',
             'plugin'         => 'joomla',
             'plugin_version' => defined('SITE_VIGIL_JOOMLA_VERSION') ? SITE_VIGIL_JOOMLA_VERSION : '',
+            'state'          => $state,
         ]);
 
         ob_start();
