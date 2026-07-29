@@ -40,8 +40,9 @@ class JFormFieldConnector extends FormField
 
     const API_BASE = 'https://phypjtigarnygtfvsseh.supabase.co/functions/v1';
     const APP_URL  = 'https://app.site-vigil.com';
-    // Matches get-site-summary's own 4-minute per-token rate limit exactly,
-    // same reasoning as the WordPress plugin's SUMMARY_TTL.
+    // The backend has no rate limit of its own — this TTL is the only thing
+    // controlling call frequency, same reasoning as the WordPress plugin's
+    // SUMMARY_TTL.
     const SUMMARY_TTL = 240; // seconds
 
     protected function getInput()
@@ -172,11 +173,6 @@ class JFormFieldConnector extends FormField
             // forget the stale connection rather than keep showing it as live.
             $this->persistParams(['plugin_token' => '', 'website_id' => '', 'summary_cache' => '', 'summary_cached_at' => 0]);
             return ['disconnected' => true];
-        }
-        if (429 === $response->code) {
-            // Rate limited — show whatever was last cached rather than an error.
-            $decoded = json_decode($cachedJson, true);
-            return is_array($decoded) ? $decoded : ['error' => 'Rate limited — try refreshing again shortly.'];
         }
         if (200 !== $response->code || !is_array($body)) {
             return ['error' => $body['error'] ?? 'Unexpected error fetching summary.'];
@@ -378,18 +374,35 @@ class JFormFieldConnector extends FormField
      * elements (buttons, alerts) reuse Joomla's own .btn/.alert Bootstrap
      * classes instead of redefining them — only layout, colour, and the
      * pulse-dot animation are custom here.
+     *
+     * Surface/text colours below deliberately avoid Atum''s --card-* family
+     * (--card-bg, --card-color, --card-border-color): stock Bootstrap 5.3
+     * has .card locally re-declare --card-color/--card-border-color to an
+     * *empty* value (see administrator/templates/atum''s compiled
+     * template.css, the .card ruleset) so its own nested .card-body can
+     * resolve them via inheritance from further out — but read directly,
+     * var(--card-color, #1d2327) does NOT fall back to the hex here, because
+     * the property IS defined (just empty), so the fallback never fires and
+     * text silently goes invalid/invisible. Sidestepped entirely by using
+     * the plain page-level tokens instead (--body-bg, --body-color,
+     * --border-color, --secondary-color, --tertiary-bg/-color, and the
+     * --*-bg-subtle/-border-subtle/-text-emphasis triplets) — Atum keeps
+     * these concrete (never empty) in both [data-bs-theme="light"] and
+     * [data-bs-theme="dark"], and since every one of them is read here
+     * consistently, the card, its borders, and its text all flip together
+     * with the admin theme instead of only some of them moving.
      */
     private function styles()
     {
         return '<style>
             #site-vigil-connector{
                 --sv-teal:#298E7A; --sv-teal-dark:#1F6E5E;
-                --sv-success:#16A34A; --sv-success-tint:#EDFBF2;
-                --sv-danger:#DC2626; --sv-danger-tint:#FDF0F0;
-                --sv-warning:#D97706; --sv-warning-tint:#FEF6E9;
-                --svc-border:#dcdcde; --svc-ink:#1d2327; --svc-muted:#6b7280;
-                background:#fff; border:1px solid var(--svc-border); border-radius:10px;
-                max-width:820px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.03);
+                --sv-success:#16A34A; --sv-success-tint:var(--success-bg-subtle, #EDFBF2);
+                --sv-danger:#DC2626; --sv-danger-tint:var(--danger-bg-subtle, #FDF0F0);
+                --sv-warning:#D97706; --sv-warning-tint:var(--warning-bg-subtle, #FEF6E9);
+                --svc-border:var(--border-color, #dcdcde); --svc-ink:var(--body-color, #1d2327); --svc-muted:var(--secondary-color, #6b7280);
+                background:var(--body-bg, #fff); border:1px solid var(--svc-border); border-radius:10px;
+                max-width:820px; overflow:hidden;
             }
             #site-vigil-connector .svc-mono{ font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; }
             #site-vigil-connector .svc-brandbar{ display:flex; align-items:center; gap:10px; padding:14px 20px; border-bottom:1px solid var(--svc-border); }
@@ -402,18 +415,18 @@ class JFormFieldConnector extends FormField
             #site-vigil-connector .svc-connect-hero p{ font-size:13.5px; color:var(--svc-muted); line-height:1.55; margin:0 0 18px; max-width:52ch; }
             #site-vigil-connector .svc-connect-primary{ margin:0 0 12px; }
             #site-vigil-connector .svc-btn-icon{ display:inline-flex; align-items:center; gap:7px; }
-            #site-vigil-connector .svc-trust-line{ display:flex; align-items:center; gap:7px; font-size:12px; color:#8b93a1; margin-top:6px; }
-            #site-vigil-connector .svc-manual{ margin-top:18px; padding-top:16px; border-top:1px solid #eee; }
+            #site-vigil-connector .svc-trust-line{ display:flex; align-items:center; gap:7px; font-size:12px; color:var(--svc-muted); margin-top:6px; }
+            #site-vigil-connector .svc-manual{ margin-top:18px; padding-top:16px; border-top:1px solid var(--svc-border); }
             #site-vigil-connector .svc-manual summary{ cursor:pointer; font-size:13px; color:var(--sv-teal); font-weight:600; list-style:none; display:flex; align-items:center; gap:6px; }
             #site-vigil-connector .svc-manual summary::-webkit-details-marker{ display:none; }
             #site-vigil-connector .svc-manual summary svg{ transition:.15s; }
             #site-vigil-connector .svc-manual[open] summary svg{ transform:rotate(90deg); }
-            #site-vigil-connector .svc-fallback-note{ display:flex; gap:8px; align-items:flex-start; background:var(--sv-warning-tint); border:1px solid #f3ddb2; border-radius:7px; padding:10px 12px; margin-top:12px; font-size:12px; color:#7a5205; line-height:1.5; }
+            #site-vigil-connector .svc-fallback-note{ display:flex; gap:8px; align-items:flex-start; background:var(--sv-warning-tint); border:1px solid var(--warning-border-subtle, #f3ddb2); border-radius:7px; padding:10px 12px; margin-top:12px; font-size:12px; color:var(--warning-text-emphasis, #7a5205); line-height:1.5; }
             #site-vigil-connector .svc-fallback-note svg{ flex-shrink:0; margin-top:1px; }
             #site-vigil-connector .svc-field-row{ margin-top:10px; }
             #site-vigil-connector .svc-field-row label{ display:block; font-size:11.5px; font-weight:600; color:var(--svc-muted); text-transform:uppercase; letter-spacing:.03em; margin-bottom:5px; }
             #site-vigil-connector .svc-fallback-actions{ margin-top:12px; }
-            #site-vigil-connector .svc-pairing-hint{ font-size:11.5px; color:#9aa0a8; margin-top:8px; line-height:1.5; }
+            #site-vigil-connector .svc-pairing-hint{ font-size:11.5px; color:var(--svc-muted); margin-top:8px; line-height:1.5; }
 
             #site-vigil-connector .svc-status-row{ display:flex; align-items:center; gap:12px; margin-bottom:4px; }
             #site-vigil-connector .svc-pulse-dot{ position:relative; width:10px; height:10px; border-radius:50%; flex-shrink:0; }
@@ -426,37 +439,37 @@ class JFormFieldConnector extends FormField
             #site-vigil-connector .svc-pulse-dot.svc-down::after{ background:var(--sv-danger); animation-duration:1.1s; }
             @keyframes svcPulse{ 0%{ transform:scale(.6); opacity:.5; } 100%{ transform:scale(1.9); opacity:0; } }
             #site-vigil-connector .svc-status-text{ font-weight:600; font-size:15px; }
-            #site-vigil-connector .svc-status-text.svc-online{ color:#0f7a44; }
-            #site-vigil-connector .svc-status-text.svc-degraded{ color:#8a5a06; }
+            #site-vigil-connector .svc-status-text.svc-online{ color:var(--sv-success); }
+            #site-vigil-connector .svc-status-text.svc-degraded{ color:var(--sv-warning); }
             #site-vigil-connector .svc-status-text.svc-down{ color:var(--sv-danger); }
             #site-vigil-connector .svc-status-meta{ margin-left:auto; font-size:12.5px; color:var(--svc-muted); }
             #site-vigil-connector .svc-lede{ font-size:13.5px; color:var(--svc-muted); margin:2px 0 16px; line-height:1.5; }
 
-            #site-vigil-connector .svc-alert-banner{ display:flex; gap:10px; align-items:flex-start; background:var(--sv-danger-tint); border:1px solid #f6cccc; border-radius:8px; padding:12px 14px; margin-bottom:16px; font-size:13px; color:#7a1f1f; line-height:1.5; }
+            #site-vigil-connector .svc-alert-banner{ display:flex; gap:10px; align-items:flex-start; background:var(--sv-danger-tint); border:1px solid var(--danger-border-subtle, #f6cccc); border-radius:8px; padding:12px 14px; margin-bottom:16px; font-size:13px; color:var(--danger-text-emphasis, #7a1f1f); line-height:1.5; }
             #site-vigil-connector .svc-alert-banner svg{ flex-shrink:0; margin-top:1px; }
-            #site-vigil-connector .svc-alert-banner b{ color:#5c1414; }
+            #site-vigil-connector .svc-alert-banner b{ color:inherit; }
 
             #site-vigil-connector .svc-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--svc-border); border:1px solid var(--svc-border); border-radius:8px; overflow:hidden; margin-bottom:16px; }
-            #site-vigil-connector .svc-stat{ background:#fff; padding:12px 13px; }
-            #site-vigil-connector .svc-stat__label{ display:flex; align-items:center; gap:5px; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#8b93a1; margin-bottom:6px; }
+            #site-vigil-connector .svc-stat{ background:var(--tertiary-bg, #fff); padding:12px 13px; }
+            #site-vigil-connector .svc-stat__label{ display:flex; align-items:center; gap:5px; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--svc-muted); margin-bottom:6px; }
             #site-vigil-connector .svc-stat__label svg{ opacity:.75; }
             #site-vigil-connector .svc-stat__value{ font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-weight:600; font-size:16px; color:var(--svc-ink); }
-            #site-vigil-connector .svc-stat__value--muted{ color:#b8bec7; font-size:14px; }
+            #site-vigil-connector .svc-stat__value--muted{ color:var(--tertiary-color, #b8bec7); font-size:14px; }
             #site-vigil-connector .svc-stat__value--warn{ color:var(--sv-warning); }
-            #site-vigil-connector .svc-stat__unit{ font-size:11px; font-weight:500; color:#8b93a1; }
+            #site-vigil-connector .svc-stat__unit{ font-size:11px; font-weight:500; color:var(--svc-muted); }
 
-            #site-vigil-connector .svc-incident-line{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--svc-muted); padding:11px 13px; background:#fafafb; border:1px solid var(--svc-border); border-radius:8px; margin-bottom:16px; }
+            #site-vigil-connector .svc-incident-line{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--svc-muted); padding:11px 13px; background:var(--tertiary-bg, #fafafb); border:1px solid var(--svc-border); border-radius:8px; margin-bottom:16px; }
             #site-vigil-connector .svc-incident-line b{ color:var(--svc-ink); font-weight:600; }
             #site-vigil-connector .svc-incident-line svg{ flex-shrink:0; color:var(--sv-success); }
-            #site-vigil-connector .svc-incident-line.svc-none svg{ color:#9aa0a8; }
+            #site-vigil-connector .svc-incident-line.svc-none svg{ color:var(--svc-muted); }
 
             #site-vigil-connector .svc-actions{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
             #site-vigil-connector .svc-btn-danger{ background:var(--sv-danger); border-color:var(--sv-danger); }
             #site-vigil-connector .svc-btn-danger:hover{ background:#b91c1c; border-color:#b91c1c; }
-            #site-vigil-connector .svc-danger-link{ color:#b23a3a; margin-left:auto; text-decoration:none; }
-            #site-vigil-connector .svc-danger-link:hover{ color:var(--sv-danger); }
-            #site-vigil-connector .svc-confirm{ margin-top:16px; padding:12px 14px; border:1px solid #d63638; background:#fcf0f1; border-radius:6px; }
-            #site-vigil-connector .svc-confirm p{ margin:0 0 10px; font-size:13px; color:#1d2327; }
+            #site-vigil-connector .svc-danger-link{ color:var(--sv-danger); margin-left:auto; text-decoration:none; opacity:.85; }
+            #site-vigil-connector .svc-danger-link:hover{ opacity:1; }
+            #site-vigil-connector .svc-confirm{ margin-top:16px; padding:12px 14px; border:1px solid var(--danger-border-subtle, #f6cccc); background:var(--sv-danger-tint); border-radius:6px; }
+            #site-vigil-connector .svc-confirm p{ margin:0 0 10px; font-size:13px; color:var(--danger-text-emphasis, #7a1f1f); }
             #site-vigil-connector .svc-confirm__actions{ display:flex; gap:8px; }
 
             @media (max-width:782px){
