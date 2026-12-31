@@ -155,7 +155,8 @@ class JFormFieldConnector extends FormField
             </div>
             <p class="svc-connect-primary">
                 <a href="<?php echo htmlspecialchars($connectUrl, ENT_QUOTES); ?>" class="btn btn-primary btn-lg svc-btn-icon" target="_blank" rel="noopener noreferrer">
-                    <?php echo $this->icon('connect'); ?> Connect automatically
+                    <?php // No icon here: Joomla's admin template adds one to target="_blank" links. ?>
+                    Connect automatically
                 </a>
             </p>
             <div class="svc-trust-line"><?php echo $this->icon('shield'); ?> No password required — you'll approve this from your Site Vigil dashboard.</div>
@@ -357,7 +358,6 @@ class JFormFieldConnector extends FormField
             // scaled to this 24x24 icon grid — replaces the earlier placeholder shield.
             'mark'      => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="21.6,12 18,12 15,21 9,3 6,12 2.4,12"/></svg>',
             'shield'    => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
-            'connect'   => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>',
             'chev'      => '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg>',
             'warn'      => '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
             'active'    => '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/></svg>',
