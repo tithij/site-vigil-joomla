@@ -7,12 +7,12 @@
     <license>GNU General Public License version 2 or later</license>
     <authorEmail>hello@site-vigil.com</authorEmail>
     <authorUrl>https://site-vigil.com</authorUrl>
-    <version>0.4.6</version>
+    <version>0.5.0</version>
     <description>PLG_SYSTEM_SITEVIGIL_XML_DESCRIPTION</description>
 
-    <!-- Joomla 4 / 5 compatibility -->
+    <!-- Joomla 4 / 5 / 6 compatibility -->
     <compatibility>
-        <joomla minimum="4.0" maximum="5.99" />
+        <joomla minimum="4.0" maximum="6.99" />
     </compatibility>
 
     <!-- JED rule US1: a real update server is mandatory. Served from this
