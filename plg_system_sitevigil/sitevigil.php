@@ -20,7 +20,7 @@ use Joomla\Database\DatabaseInterface;
 
 // Read by fields/connector.php when building the "Connect automatically" URL.
 if (!defined('SITE_VIGIL_JOOMLA_VERSION')) {
-    define('SITE_VIGIL_JOOMLA_VERSION', '0.5.0');
+    define('SITE_VIGIL_JOOMLA_VERSION', '0.5.1');
 }
 
 /**
