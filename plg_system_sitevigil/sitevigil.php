@@ -65,7 +65,8 @@ class PlgSystemSitevigil extends CMSPlugin
         $endpoint   = 'https://t.site-vigil.com';
         $sessionKey = 'tithij_session';
 
-        $encodedId       = json_encode($trackingId,  JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        // JSON_HEX_TAG so a tracking ID containing </script> can't close the tag.
+        $encodedId       = json_encode($trackingId,  JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $encodedEndpoint = json_encode($endpoint,    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $encodedSession  = json_encode($sessionKey,  JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
@@ -125,13 +126,14 @@ JS;
         $input = $app->getInput();
         $action = $input->getCmd('sv_action', '');
 
-        // core.manage governs the separate "Configure" capability in Joomla's
-        // ACL — an admin who can reach and save this very screen (core.edit)
-        // may not hold that, so check both rather than only the stricter one.
+        // Require both, as Joomla's own plugin edit screen does: core.manage to
+        // reach com_plugins, core.edit to change a plugin. core.edit alone is not
+        // enough — Managers and front-end Editors inherit it from the global
+        // permissions without having any access to plugins.
         $identity   = $app->getIdentity();
         $authorised = $identity && !$identity->guest && (
             $identity->authorise('core.manage', 'com_plugins')
-            || $identity->authorise('core.edit', 'com_plugins')
+            && $identity->authorise('core.edit', 'com_plugins')
         );
 
         if ('callback' === $action) {
