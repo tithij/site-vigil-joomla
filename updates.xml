@@ -16,16 +16,16 @@
         <type>plugin</type>
         <folder>system</folder>
         <client></client>
-        <version>0.4.6</version>
+        <version>0.5.0</version>
         <infourl title="Site Vigil">https://site-vigil.com</infourl>
         <downloads>
-            <downloadurl type="full" format="zip">https://github.com/tithij/site-vigil-joomla/releases/download/v0.4.6/site-vigil-joomla-0.4.6.zip</downloadurl>
+            <downloadurl type="full" format="zip">https://github.com/tithij/site-vigil-joomla/releases/download/v0.5.0/site-vigil-joomla-0.5.0.zip</downloadurl>
         </downloads>
         <tags>
             <tag>en-GB</tag>
         </tags>
         <maintainer>Site Vigil</maintainer>
         <maintainerurl>https://site-vigil.com</maintainerurl>
-        <targetplatform name="joomla" version="(4|5|6)\.[0-9]+(\.[0-9]+)?" />
+        <targetplatform name="joomla" version="6\.[0-9]+(\.[0-9]+)?" />
     </update>
 </updates>
