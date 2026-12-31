@@ -14,11 +14,13 @@ use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Http\HttpFactory;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseInterface;
 
 // Read by fields/connector.php when building the "Connect automatically" URL.
 if (!defined('SITE_VIGIL_JOOMLA_VERSION')) {
-    define('SITE_VIGIL_JOOMLA_VERSION', '0.4.6');
+    define('SITE_VIGIL_JOOMLA_VERSION', '0.5.0');
 }
 
 /**
@@ -181,11 +183,17 @@ JS;
         // fire on a plain GET, making them triggerable via a bare link or <img>
         // tag from any authenticated admin's browser (CSRF). The "callback" leg
         // above is intentionally exempt: it's the target of a real browser
-        // redirect from the dashboard and has to remain GET-reachable. The
-        // fetch() calls in fields/connector.php already always use POST, so this
-        // adds no restriction on the plugin's own normal operation.
-        if (in_array($action, ['manual', 'disconnect', 'refresh'], true) && 'POST' !== strtoupper($input->getMethod())) {
-            $this->sendJson(['error' => 'Invalid request method.']);
+        // redirect from the dashboard and has to remain GET-reachable (it checks
+        // its own one-time state instead). POST alone isn't enough either, since
+        // another site can submit a form, so these also need Joomla's form token,
+        // which fields/connector.php sends with every fetch().
+        if (in_array($action, ['manual', 'disconnect', 'refresh'], true)) {
+            if ('POST' !== strtoupper($input->getMethod())) {
+                $this->sendJson(['error' => 'Invalid request method.']);
+            }
+            if (!Session::checkToken('post')) {
+                $this->sendJson(['error' => 'Your session has expired. Reload this page and try again.']);
+            }
         }
 
         if ('manual' === $action) {
@@ -194,11 +202,12 @@ JS;
         }
 
         if ('disconnect' === $action) {
-            // Forgets the local token, same as the WordPress plugin's
+            // Clears the tracking ID, which stops visitor tracking, and forgets
+            // the local token. Same as the WordPress plugin's
             // handle_disconnect() — the field then falls back to the connect
             // hero, which already offers "Connect automatically" / a pairing
             // code, so there's no separate in-place "regenerate" concept here.
-            $this->persistParams(['plugin_token' => '', 'website_id' => '', 'summary_cache' => '', 'summary_cached_at' => 0]);
+            $this->persistParams(['tracking_id' => '', 'plugin_token' => '', 'website_id' => '', 'summary_cache' => '', 'summary_cached_at' => 0]);
             $this->sendJson(['ok' => true]);
         }
 
@@ -226,7 +235,7 @@ JS;
 
     private function pluginEditUrl()
     {
-        $db = Factory::getDbo();
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
         $query = $db->getQuery(true)
             ->select('extension_id')
             ->from('#__extensions')
@@ -285,7 +294,7 @@ JS;
     /** Same #__extensions params merge used by fields/connector.php — kept here too since exchangeCode() needs it independent of field rendering. */
     private function persistParams(array $changes)
     {
-        $db = Factory::getDbo();
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
         $query = $db->getQuery(true)
             ->select(['extension_id', 'params'])
             ->from('#__extensions')

@@ -8,7 +8,7 @@ Every uptime, SSL-expiry, and domain-expiry check originates from Site Vigil's o
 
 ## Requirements
 
-- Joomla 4.0–5.99
+- Joomla 4.0–6.x
 - A free Site Vigil account — you don't need to add the site in the dashboard first; connecting from the plugin can create it for you
 
 ## Install

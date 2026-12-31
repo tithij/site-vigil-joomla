@@ -3,6 +3,9 @@
  * @package     SiteVigil.Plugin
  * @subpackage  System.SiteVigil
  *
+ * @copyright   Copyright (C) 2026 Site Vigil. All rights reserved.
+ * @license     GNU General Public License version 2 or later
+ *
  * Renders the CMS Plugin Connector v2 UI (connect hero, pairing-code
  * fallback, read-only summary widget, disconnect) inside the plugin's
  * params form. Legacy (non-namespaced) field-path field type — matches
@@ -32,7 +35,9 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\FormField;
 use Joomla\CMS\Http\HttpFactory;
+use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseInterface;
 
 class JFormFieldConnector extends FormField
 {
@@ -40,6 +45,8 @@ class JFormFieldConnector extends FormField
 
     const API_BASE = 'https://phypjtigarnygtfvsseh.supabase.co/functions/v1';
     const APP_URL  = 'https://app.site-vigil.com';
+    const TERMS_URL   = 'https://docs.site-vigil.com/terms';
+    const PRIVACY_URL = 'https://docs.site-vigil.com/privacy';
     // The backend has no rate limit of its own — this TTL is the only thing
     // controlling call frequency, same reasoning as the WordPress plugin's
     // SUMMARY_TTL.
@@ -95,6 +102,13 @@ class JFormFieldConnector extends FormField
                     <?php if ($disconnectedWarning) : ?>
                         <div class="alert alert-warning"><?php echo htmlspecialchars($disconnectedWarning, ENT_QUOTES); ?></div>
                     <?php endif; ?>
+                    <?php if ('' !== $trackingId) : ?>
+                        <?php // Tracking ID without a connection: reset from the dashboard, or an older setup. ?>
+                        <div class="alert alert-info">
+                            <p>Visitor tracking is still on for this site, even though it isn't connected.</p>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="siteVigilAction('disconnect')">Stop visitor tracking</button>
+                        </div>
+                    <?php endif; ?>
                     <?php echo $this->renderConnectHero($ajaxUrl); ?>
                 <?php else : ?>
                     <?php echo $this->renderWidget($summary, $websiteId); ?>
@@ -133,6 +147,12 @@ class JFormFieldConnector extends FormField
         <div class="svc-connect-hero">
             <h2>Let's connect this site</h2>
             <p>Link this site to your Site Vigil dashboard to see uptime, SSL, domain, and visitor stats right here in the Joomla admin. One step sets up tracking and monitoring together — no separate tracking ID to copy.</p>
+            <div class="svc-data-notice">
+                <strong>Connecting turns on visitor tracking.</strong>
+                Your public pages will send Site Vigil the page visited, the referring page, a random session ID, and browser details. Site Vigil uses the visitor's IP address to work out an approximate location and an anonymous visitor ID, but doesn't store the address. No cookies are used. You can stop this at any time with Disconnect.
+                <a href="<?php echo self::TERMS_URL; ?>" target="_blank" rel="noopener noreferrer">Terms</a> ·
+                <a href="<?php echo self::PRIVACY_URL; ?>" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+            </div>
             <p class="svc-connect-primary">
                 <a href="<?php echo htmlspecialchars($connectUrl, ENT_QUOTES); ?>" class="btn btn-primary btn-lg svc-btn-icon" target="_blank" rel="noopener noreferrer">
                     <?php echo $this->icon('connect'); ?> Connect automatically
@@ -303,7 +323,7 @@ class JFormFieldConnector extends FormField
             <button type="button" class="btn btn-link text-danger svc-danger-link" onclick="svcShowDisconnectConfirm()">Disconnect</button>
         </div>
         <div class="svc-confirm" id="svc-confirm" style="display:none;">
-            <p>Disconnect this site from Site Vigil? It will stop reporting status here until reconnected with a new pairing code.</p>
+            <p>Disconnect this site from Site Vigil? Visitor tracking on this site stops, and status is no longer shown here until you reconnect. Uptime checks continue until you remove the site from your Site Vigil dashboard.</p>
             <div class="svc-confirm__actions">
                 <button type="button" class="btn btn-secondary" onclick="svcHideDisconnectConfirm()">Cancel</button>
                 <button type="button" class="btn btn-danger" onclick="siteVigilAction('disconnect')">Disconnect</button>
@@ -355,7 +375,7 @@ class JFormFieldConnector extends FormField
     /** Persists directly to this plugin's #__extensions row — same purpose as WP's update_option(). */
     private function persistParams(array $changes)
     {
-        $db = Factory::getDbo();
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
         $query = $db->getQuery(true)
             ->select(['extension_id', 'params'])
             ->from('#__extensions')
@@ -426,6 +446,7 @@ class JFormFieldConnector extends FormField
 
             #site-vigil-connector .svc-connect-hero h2{ font-size:17px; margin:0 0 6px; font-weight:600; letter-spacing:-.01em; color:var(--svc-ink); }
             #site-vigil-connector .svc-connect-hero p{ font-size:13.5px; color:var(--svc-muted); line-height:1.55; margin:0 0 18px; max-width:52ch; }
+            #site-vigil-connector .svc-data-notice{ font-size:13px; line-height:1.55; color:var(--svc-ink); background:var(--tertiary-bg, #f6f7f7); border:1px solid var(--svc-border); border-radius:7px; padding:12px 14px; margin:0 0 18px; max-width:64ch; }
             #site-vigil-connector .svc-connect-primary{ margin:0 0 12px; }
             #site-vigil-connector .svc-btn-icon{ display:inline-flex; align-items:center; gap:7px; }
             #site-vigil-connector .svc-trust-line{ display:flex; align-items:center; gap:7px; font-size:12px; color:var(--svc-muted); margin-top:6px; }
@@ -498,6 +519,7 @@ class JFormFieldConnector extends FormField
     private function script($ajaxUrl)
     {
         $ajaxUrlJs = json_encode($ajaxUrl);
+        $token     = Session::getFormToken(); // hex string; checked in onAjaxSitevigil()
         return '<script>
         function siteVigilConnectManual() {
             var code = document.getElementById("sv_pairing_code").value.trim();
@@ -507,7 +529,7 @@ class JFormFieldConnector extends FormField
             fetch(' . $ajaxUrlJs . ' + "&sv_action=manual", {
                 method: "POST",
                 headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                body: "code=" + encodeURIComponent(code),
+                body: "code=" + encodeURIComponent(code) + "&' . $token . '=1",
             }).then(function (r) {
                 return r.text().then(function (text) {
                     var data = null;
@@ -534,9 +556,21 @@ class JFormFieldConnector extends FormField
             });
         }
         function siteVigilAction(action) {
-            fetch(' . $ajaxUrlJs . ' + "&sv_action=" + action, { method: "POST" })
-                .then(function () { window.location.reload(); })
-                .catch(function () { window.location.reload(); });
+            fetch(' . $ajaxUrlJs . ' + "&sv_action=" + action, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: "' . $token . '=1",
+            }).then(function (r) {
+                return r.json();
+            }).then(function (res) {
+                if (res && (res.error || res.success === false)) {
+                    window.alert(res.error || res.message || "Something went wrong — please try again.");
+                }
+                window.location.reload();
+            }).catch(function () {
+                window.alert("Something went wrong. Check that you are still logged in, then try again.");
+                window.location.reload();
+            });
         }
         function svcShowDisconnectConfirm() {
             document.getElementById("svc-actions").style.display = "none";
