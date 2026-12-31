@@ -15,7 +15,7 @@ Every uptime, SSL-expiry, and domain-expiry check originates from Site Vigil's o
 
 1. Download the latest release zip from [Releases](https://github.com/tithij/site-vigil-joomla/releases/latest).
 2. In the Joomla administrator, go to **System → Manage → Install** and upload the zip. (Do not clone/download this repository directly — the release zip is the built, install-ready package.) It installs as a system plugin, disabled by default.
-3. Enable it under **System → Manage → Plugins → Site Vigil**.
+3. Enable it under **System → Manage → Plugins → System - Site Vigil**.
 4. Open its options and click **Connect automatically** — you'll be sent to Site Vigil to approve the connection and pick or create the site, then bounced back to the Joomla administrator. No password is needed there. If the redirect doesn't work, use a pairing code generated from **Administration → Sites** (select the site) → **CMS Plugin** on the dashboard instead. Either way, your tracking ID is set automatically — there's nothing to copy by hand.
 
 This plugin declares a Joomla update server (`updates.xml` in this repo, referenced from `sitevigil.xml`), so new releases show up as a normal Joomla update notification — no need to manually re-download.
